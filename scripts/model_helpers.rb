@@ -1,5 +1,6 @@
 # SketchUp Ruby helpers. Loading this file alone does not change the active document.
 require 'fileutils'
+require 'tmpdir'
 
 module UrbanCadToSu
   module_function
@@ -108,7 +109,9 @@ module UrbanCadToSu
 
   def export_scene(model, page, target)
     target = File.expand_path(target)
-    raise 'Refusing to overwrite an existing render' if File.exist?(target)
+    if File.exist?(target) || File.symlink?(target)
+      raise 'Refusing to overwrite an existing render'
+    end
     FileUtils.mkdir_p(File.dirname(target))
     settings = model.options['PageOptions']
     original = settings['ShowTransition']
@@ -118,9 +121,13 @@ module UrbanCadToSu
       view = model.active_view
       view.camera = page.camera
       view.refresh
-      ok = view.write_image(filename: target, width: 1920, height: 1080,
-                            antialias: true, transparent: false)
-      raise 'PNG export failed' unless ok && File.size?(target)
+      Dir.mktmpdir('.urban-render-', File.dirname(target)) do |temp|
+        rendered = File.join(temp, File.basename(target))
+        ok = view.write_image(filename: rendered, width: 1920, height: 1080,
+                              antialias: true, transparent: false)
+        raise 'PNG export failed' unless ok && File.size?(rendered)
+        File.open(target, 'wbx') { |output| IO.copy_stream(rendered, output) }
+      end
     ensure
       settings['ShowTransition'] = original
     end
