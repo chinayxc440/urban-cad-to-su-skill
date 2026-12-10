@@ -55,5 +55,16 @@ def uvx_path():
     return next((candidate for candidate in candidates if candidate.is_file()), None)
 
 
+def package_environment():
+    """Keep connection credentials and inherited package sources out of setup."""
+    env = {
+        key: value for key, value in os.environ.items()
+        if not key.upper().startswith(("PIP_", "UV_", "SKETCHUP_MCP_"))
+        or key.upper() == "UV_CACHE_DIR"
+    }
+    env["PIP_CONFIG_FILE"] = os.devnull
+    return env
+
+
 def emit(data):
     print(json.dumps(data, ensure_ascii=True, allow_nan=False))
