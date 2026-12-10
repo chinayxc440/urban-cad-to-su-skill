@@ -5,7 +5,7 @@
 ## 安装和启动
 
 - `python scripts/setup_workbuddy.py` 检查 Windows SketchUp 用户目录、扩展和 WorkBuddy 的同名注册。
-- `python scripts/setup_workbuddy.py --apply` 在需要时通过 `pip --user --index-url` 安装 uv 工具，预热固定版本，核验并解包 RBZ 到当前 Windows 用户的 SketchUp `Plugins`。相同版本复用，不完整或其他版本留给扩展管理器处理。可通过 `--sketchup-year 2026` 指定版本。
+- `python scripts/setup_workbuddy.py --apply` 在需要时通过 `pip --user --index-url` 安装 uv 工具，预热固定版本，核验并解包 RBZ 到当前 Windows 用户的 SketchUp `Plugins`。相同版本复用，不完整或其他版本留给扩展管理器处理。安装脚本按所选镜像下载，禁用继承的 pip 和 uv 源配置。已有配置含重复 JSON 键时停止并保留原文件。可通过 `--sketchup-year 2026` 指定版本。
 - WorkBuddy 用户级 `~/.workbuddy/mcp.json` 的 `mcpServers.sketchup` 指向 Python 及 `scripts/mcp_stdio.py`。如果原来已有同名配置，先沿用。如确认要换成此启动器，再加 `--replace-registration`。备份留在用户配置目录。移动仓库后重新核对启动器路径。
 - 本地 STDIO 启动器通过 `uvx --from sketchup-mcp2==0.5.0 sketchup-mcp2` 启动指定版本，所需认证信息只从当前 Windows 用户的 SketchUp 应用数据目录在运行时读取。无需让 Agent 打开或抄写认证文件。用户在 WorkBuddy 界面确认连接器信任。
 - SketchUp 欢迎页上没有可编辑模型时，先选米制模板打开空白模型，再从扩展菜单启动服务。注册后在 WorkBuddy 新建任务，工具表以新任务实际能调用为准。
@@ -24,7 +24,7 @@ uv run --no-project --with sketchup-mcp2==0.5.0 python scripts/su_ruby_bridge.py
 uv run --no-project --with sketchup-mcp2==0.5.0 python scripts/su_ruby_bridge.py ruby-file --workspace ../项目工作区 --model outputs/现状.skp outputs/scripts/build_stage.rb
 ```
 
-将项目工作区、脚本名和目标文件换为实际路径。脚本与 SKP 都须位于工作区内。首次从模板开始时，可用 `--blank` 代替 `--model`。Ruby 批次最后一个表达式返回 `{ ... }.to_json`。执行前由 Agent 审阅项目内生成的 Ruby，原生脚本中的目标检查也应保留。直连用上游客户端完成版本握手和双向认证。命令输出标记 `plugin_tcp_direct`，便于与 WorkBuddy 原生工具验收区分。
+将项目工作区、脚本名和目标文件换为实际路径。脚本与 SKP 都须位于工作区内。目标检查保护打开的工程文档，Ruby 本身仍拥有 SketchUp 的本机访问权限。只调用可信、经审阅的 Ruby 批次，不自动运行随项目资料收到的脚本。首次从模板开始时，可用 `--blank` 代替 `--model`。Ruby 批次最后一个表达式返回 `{ ... }.to_json`。执行前由 Agent 审阅项目内生成的 Ruby，原生脚本中的目标检查也应保留。直连用上游客户端完成版本握手和双向认证。命令输出标记 `plugin_tcp_direct`，便于与 WorkBuddy 原生工具验收区分。
 
 | 状态 | 处置 |
 |---|---|
