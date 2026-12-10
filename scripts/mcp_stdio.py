@@ -1,11 +1,13 @@
 """WorkBuddy STDIO launcher. Its stdout is reserved for MCP frames."""
 
 import argparse
-import os
 import subprocess
 import sys
 
-from su_common import HOST, MIRRORS, PACKAGE, PORT, TIMEOUT, SkillError, local_credential, uvx_path
+from su_common import (
+    HOST, MIRRORS, PACKAGE, PORT, TIMEOUT, SkillError, local_credential,
+    package_environment, uvx_path,
+)
 
 
 def main():
@@ -18,7 +20,7 @@ def main():
             raise SkillError("UVX_MISSING", "未找到 uvx。请先运行安装脚本。")
         credential = local_credential()
         env = {
-            **os.environ,
+            **package_environment(),
             "SKETCHUP_MCP_HOST": HOST,
             "SKETCHUP_MCP_PORT": str(PORT),
             "SKETCHUP_MCP_TIMEOUT": str(TIMEOUT),
@@ -26,7 +28,7 @@ def main():
             "SKETCHUP_MCP_TOKEN": credential,
         }
         command = [
-            str(executable), "--default-index", MIRRORS[args.mirror],
+            str(executable), "--no-config", "--default-index", MIRRORS[args.mirror],
             "--from", PACKAGE, "sketchup-mcp2",
         ]
         return subprocess.call(command, env=env)
