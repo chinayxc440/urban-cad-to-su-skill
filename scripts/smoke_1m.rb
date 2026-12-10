@@ -1,11 +1,12 @@
 # Through eval_ruby, set the local variable smoke_image_path to a fresh PNG path.
 require 'json'
+require 'tmpdir'
 model = Sketchup.active_model
 unless model && model.path.empty? && !model.modified? &&
        model.active_path.nil? && model.entities.length <= 1
   raise 'SMOKE_REQUIRES_BLANK'
 end
-raise 'SMOKE_PATH_EXISTS' if File.exist?(smoke_image_path)
+raise 'SMOKE_PATH_EXISTS' if File.exist?(smoke_image_path) || File.symlink?(smoke_image_path)
 
 view = model.active_view
 old = view.camera
@@ -35,9 +36,11 @@ begin
   volume = group.volume.to_f / meter.to_f**3
   view.zoom(group)
   view.refresh
-  if !view.write_image(filename: smoke_image_path, width: 1000, height: 700, antialias: true) ||
-     !File.size?(smoke_image_path)
-    raise 'SMOKE_IMAGE'
+  Dir.mktmpdir('.urban-smoke-', File.dirname(smoke_image_path)) do |temp|
+    rendered = File.join(temp, 'smoke.png')
+    ok = view.write_image(filename: rendered, width: 1000, height: 700, antialias: true)
+    raise 'SMOKE_IMAGE' unless ok && File.size?(rendered)
+    File.open(smoke_image_path, 'wbx') { |output| IO.copy_stream(rendered, output) }
   end
   report = {sketchup_version: Sketchup.version, dimensions_m: dimensions, volume_m3: volume}
 ensure
