@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 640 580" role="img" aria-labelledby="title desc">
+  <title id="title">虚构社区活动场地</title>
+  <desc id="desc">米制课堂底图的示意，场地宽16米，北弧半径8米，长廊进深4米。</desc>
+  <rect width="640" height="580" fill="#fbfaf6"/>
+  <path d="M100 100H165V445H475V100H540V512H100Z" fill="#d9dcdf" stroke="#64717b" stroke-width="2"/>
+  <path d="M176 444H464V192A144 144 0 0 0 176 192Z" fill="#ecdfd0" stroke="#264252" stroke-width="3"/>
+  <rect x="239" y="174" width="162" height="72" fill="#d9a66d" stroke="#684c33" stroke-width="2"/>
+  <rect x="212" y="305" width="216" height="90" fill="#d2b89d" stroke="#684c33" stroke-width="2"/>
+  <rect x="185" y="278" width="18" height="117" fill="#91ac84"/>
+  <rect x="437" y="278" width="18" height="117" fill="#91ac84"/>
+  <rect x="175" y="542" width="290" height="19" fill="#c9c2b4" stroke="#64717b" stroke-width="2"/>
+  <g fill="#183444" font-family="Microsoft YaHei, sans-serif" font-size="18" text-anchor="middle">
+    <text x="320" y="218">长廊 · 进深 4 米</text>
+    <text x="320" y="357">活动铺装</text>
+    <text x="320" y="115">北弧 · 半径 8 米</text>
+    <text x="320" y="474">东西净宽 16 米</text>
+    <text x="574" y="57">北</text>
+  </g>
+  <path d="M176 455v8h288v-8M574 114V68m-8 10 8-10 8 10" fill="none" stroke="#264252" stroke-width="2"/>
+</svg>

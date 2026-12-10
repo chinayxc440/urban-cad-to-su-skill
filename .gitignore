@@ -1,0 +1,19 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+*.skp
+*.skb
+*.dwg
+*.dxf
+*.rbz
+*.bak
+*.log
+mcp.json
+auth_token*
+outputs/
+out/
+
+# Public synthetic exercise only
+!examples/site-plan.dxf
