@@ -15,7 +15,9 @@ import tempfile
 import urllib.request
 import zipfile
 
-from su_common import MIRRORS, PACKAGE, VERSION, SkillError, emit, roaming_data, uvx_path
+from su_common import (
+    MIRRORS, PACKAGE, VERSION, SkillError, emit, package_environment, roaming_data, uvx_path,
+)
 
 
 EXTENSION = "mcp_for_sketchup"
@@ -78,9 +80,21 @@ def deploy(archive, plugins):
             raise
 
 
+def unique_json_object(pairs):
+    result = {}
+    for key, value in pairs:
+        if key in result:
+            raise SkillError("CONFIG_DUPLICATE", "配置有重复键，请先在 WorkBuddy 检查原配置。")
+        result[key] = value
+    return result
+
+
 def read_config(config):
     original = config.read_bytes() if config.exists() else None
-    parsed = json.loads(original.decode("utf-8-sig")) if original else {}
+    parsed = (
+        json.loads(original.decode("utf-8-sig"), object_pairs_hook=unique_json_object)
+        if original else {}
+    )
     if not isinstance(parsed, dict) or not isinstance(parsed.get("mcpServers", {}), dict):
         raise SkillError("CONFIG_SHAPE", "预期 mcp.json 是含 mcpServers 对象的 JSON。")
     return original, parsed
@@ -116,6 +130,8 @@ def register(config, mirror, allow_replace):
             backup = config.with_name(f"mcp.json.urban-{time_ns()}.bak")
             with backup.open("xb") as target:
                 target.write(original)
+        if (config.read_bytes() if config.exists() else None) != original:
+            raise SkillError("CONFIG_CHANGED", "配置已被其他操作更新，请重新检查。")
         os.replace(staging, config)
     if read_config(config)[1] != parsed:
         raise SkillError("CONFIG_READBACK", "配置写入后核验失败。请查看 WorkBuddy。")
@@ -123,26 +139,28 @@ def register(config, mirror, allow_replace):
 
 
 def install_tools(mirror):
+    env = package_environment()
     executable = uvx_path()
     if not executable:
         subprocess.run(
             [sys.executable, "-m", "pip", "install", "--user", "--index-url", MIRRORS[mirror], "uv"],
-            timeout=180, check=True, stdout=sys.stderr,
+            timeout=180, check=True, stdout=sys.stderr, env=env,
         )
         executable = uvx_path()
     if not executable:
         raise SkillError("UVX_MISSING", "安装后仍找不到 uvx。请检查 Python 用户 Scripts 目录。")
     completed = subprocess.run(
-        [str(executable), "--default-index", MIRRORS[mirror], "--from", PACKAGE, "sketchup-mcp2", "--version"],
-        timeout=180, check=True, capture_output=True, text=True,
+        [str(executable), "--no-config", "--default-index", MIRRORS[mirror],
+         "--from", PACKAGE, "sketchup-mcp2", "--version"],
+        timeout=180, check=True, capture_output=True, text=True, env=env,
     )
     if completed.stdout.strip() != f"sketchup-mcp2 {VERSION}":
         raise SkillError("PACKAGE_VERSION", "MCP 服务端没有返回指定的版本。")
 
 
 def apply(args, plugins, config, state):
-    entry = read_config(config)[1].get("mcpServers", {}).get(SERVER)
-    if entry is not None and entry != desired_entry(args.mirror) and not args.replace_registration:
+    servers = read_config(config)[1].get("mcpServers", {})
+    if SERVER in servers and servers[SERVER] != desired_entry(args.mirror) and not args.replace_registration:
         raise SkillError("CONFIG_EXISTS", "WorkBuddy 已有 sketchup 注册。优先沿用或明确选择替换。")
     if state not in ("missing", "matched"):
         raise SkillError("PLUGIN_EXISTS", "已有不同版本或不完整扩展。请先在扩展管理器处理。")

@@ -97,9 +97,25 @@ def smoke_ruby(image):
     )
 
 
+def reject_credential(value, credential):
+    """Check semantic strings before JSON escaping or persistence."""
+    if not credential:
+        return
+    if isinstance(value, str):
+        if credential in value:
+            raise SkillError("PRIVATE_OUTPUT", "阻止输出本机认证信息。")
+    elif isinstance(value, dict):
+        for key, child in value.items():
+            reject_credential(key, credential)
+            reject_credential(child, credential)
+    elif isinstance(value, (list, tuple)):
+        for child in value:
+            reject_credential(child, credential)
+
+
 def check_smoke(result, image):
     dimensions = result.get("dimensions_m")
-    close = lambda value: isinstance(value, (int, float)) and math.isclose(value, 1.0, abs_tol=1e-6)
+    close = lambda value: type(value) in (int, float) and math.isclose(value, 1.0, abs_tol=1e-6)
     if not (isinstance(dimensions, list) and len(dimensions) == 3 and all(map(close, dimensions))
             and close(result.get("volume_m3")) and result.get("cleanup") is True
             and result.get("modified_unchanged") is True and image.is_file()):
@@ -128,10 +144,14 @@ async def dispatch(args, credential):
             stem = "smoke-" + uuid4().hex[:12]
             image = directory / f"{stem}.png"
             outcome = await call_json(conn, "eval_ruby", {"code": smoke_ruby(image)})
+            reject_credential(outcome, credential)
             check_smoke(outcome, image)
-            result = {**channel, **outcome, "image": image.name, "report": f"{stem}.json"}
+            fields = ("sketchup_version", "dimensions_m", "volume_m3", "cleanup", "modified_unchanged")
+            metrics = {key: outcome[key] for key in fields if key in outcome}
+            result = {**channel, **metrics, "image": image.name, "report": f"{stem}.json"}
+            report = json.dumps(result, indent=2, ensure_ascii=False, allow_nan=False)
             with (directory / result["report"]).open("x", encoding="utf-8") as file:
-                json.dump(result, file, indent=2, ensure_ascii=False)
+                file.write(report + "\n")
             return result
         workspace = args.workspace.resolve(strict=True)
         code = guarded_ruby(workspace, args.script, args.model)
@@ -146,7 +166,9 @@ def error_payload(exc):
     code = getattr(exc, "code", None)
     name = type(exc).__name__
     detail = getattr(exc, "message", "")
-    extra = {"ok": False, "type": name, "plugin_code": code}
+    extra = {"ok": False, "type": name, "plugin_code": code if type(code) is int else None}
+    if not isinstance(detail, str):
+        detail = ""
     if code == -32010:
         return {**extra, "code": "RUBY_DISABLED", "message": "扩展的 Ruby 执行开关关闭，请核对扩展设置。"}
     if name == "AuthenticationError":
@@ -185,12 +207,8 @@ def main(argv=None):
         tcp_probe()
         credential = local_credential()
         result = asyncio.run(dispatch(args, credential))
-        # Do not let a returned string carry the local credential into a client chat.
-        # Redact at the JSON boundary, including the unusually short test values.
-        raw = json.dumps(result, ensure_ascii=True, allow_nan=False)
-        if credential and credential in raw:
-            raise SkillError("PRIVATE_OUTPUT", "阻止输出本机认证信息。")
-        print(raw)
+        reject_credential(result, credential)
+        emit(result)
         return 0
     except Exception as exc:
         emit(error_payload(exc))
